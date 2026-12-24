@@ -1,0 +1,54 @@
+
+name: Build APK Anugrah
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '**.zip'
+      - '.github/workflows/build-apk.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Ambil file proyek
+        uses: actions/checkout@v4
+
+      - name: Siapkan Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Siapkan Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Ekstrak ZIP
+        run: |
+          mkdir extracted
+          ZIP=$(find . -maxdepth 1 -iname '*.zip' | head -n 1)
+          test -n "$ZIP"
+          unzip -q "$ZIP" -d extracted
+
+      - name: Bangun APK
+        run: |
+          MAIN=$(find extracted -type f -path '*/anugrah_pancing_android/settings.gradle' | head -n 1 | xargs dirname)
+          SALES=$(find extracted -type f -path '*/anugrah_sales_android/settings.gradle' | head -n 1 | xargs dirname)
+          test -n "$MAIN"
+          test -n "$SALES"
+          gradle -p "$MAIN" assembleDebug
+          gradle -p "$SALES" assembleDebug
+          mkdir -p hasil-apk
+          cp "$MAIN/app/build/outputs/apk/debug/app-debug.apk" hasil-apk/Anugrah-Pancing.apk
+          cp "$SALES/app/build/outputs/apk/debug/app-debug.apk" hasil-apk/Anugrah-Sales.apk
+
+      - name: Simpan APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: APK-Anugrah
+          path: hasil-apk/*.apk
+          
